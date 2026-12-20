@@ -7,6 +7,9 @@ public final class ShippingTest {
         expectFee(9_900, 0);
         expectFee(9_901, 0);
         expectFee(Long.MAX_VALUE, 0);
+        if (Shipping.expressFee(9_899) != 2_000 || Shipping.expressFee(9_900) != 1_200) {
+            throw new AssertionError("Express surcharge must apply on both sides of the threshold");
+        }
         try {
             Shipping.fee(-1);
             throw new AssertionError("Negative subtotal was accepted");
