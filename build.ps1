@@ -14,7 +14,7 @@ try {
     if ($LASTEXITCODE) { throw 'Test compilation failed' }
     java -ea -cp "$main$([IO.Path]::PathSeparator)$test" lab.ShippingTest
     if ($LASTEXITCODE) { throw 'Tests failed' }
-    jar --create --file build/shipping.jar --main-class lab.Shipping -C $main .
+    jar --create --file build/shipping.jar --main-class lab.ShippingCli -C $main .
     if ($LASTEXITCODE) { throw 'Packaging failed' }
     $output = java -jar build/shipping.jar 9899
     if ($LASTEXITCODE -or $output -ne 'Shipping (CNY): 8.00') { throw 'JAR smoke test failed' }
