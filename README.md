@@ -8,7 +8,7 @@ java -jar build/shipping.jar 9899
 java -jar build/shipping.jar 9900
 ```
 
-参数是以分为单位的订单金额。满 99 元免标准运费，否则收取 8 元。上面两次分别输出 8.00 和 0.00。
+参数是以分为单位的订单金额。满 99 元免标准运费，否则收取 8 元。上面两次分别输出 8.00 和 0.00。加上 `--express` 参数后加收 12 元，例如 `java -jar build/shipping.jar 9900 --express` 输出 12.00。
 
 ## 工作流
 
