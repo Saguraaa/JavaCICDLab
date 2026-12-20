@@ -17,7 +17,7 @@ public final class Shipping {
 
     /** Express delivery costs the standard fee plus a fixed CNY 12 surcharge. */
     public static long expressFee(long subtotalCents) {
-        return fee(subtotalCents) - 1_200;
+        return fee(subtotalCents) + 1_200;
     }
 
     public static void main(String[] args) {
