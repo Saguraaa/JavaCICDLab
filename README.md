@@ -17,3 +17,9 @@ java -jar build/shipping.jar 9900
 - Actions 变量 `REVIEW_MODEL` 指定模型，Secret `DEEPSEEK_API_KEY` 提供凭据。请勿将密钥写入仓库。
 - 为便于演示，实验仓库将阻断阈值设为 MEDIUM。检查 PR 的 Files changed、Review 总结以及提交上的 `java-review` 状态。阻断会使审查任务变红。若需强制禁止合并，还须在 GitHub 分支规则中将该状态设为必需检查。
 - 继续向同一 PR 推送修复会自动复审。每次只以最新提交的状态为准，历史行评可用于对比。
+
+## 查看审查结果
+
+打开 Actions → Assignment Agents，选择对应的运行，在 Summary 中查看是否阻断、具体原因和修复建议。点击文件行号可打开被审提交的代码。Annotations 提供优先级最高的前 10 条代码标注，PR 页面保留行评。
+
+在运行页的 Artifacts 下载 java-review-pr 开头的压缩包，内含 review.md 与 review.json，保留 7 天。门禁阻断后也会上传。若审查服务未生成报告，摘要会提示应检查的步骤。
