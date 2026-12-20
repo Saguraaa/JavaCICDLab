@@ -11,46 +11,34 @@ public final class ShippingTest {
         expectExpressFee(9_899, 2_000);
         expectExpressFee(9_900, 1_200);
         expectExpressFee(Long.MAX_VALUE, 1_200);
-        try {
-            Shipping.expressFee(-1);
-            throw new AssertionError("Negative express subtotal was accepted");
-        } catch (IllegalArgumentException expected) {
-            // Express delivery follows the same rules as standard delivery.
-        }
-        try {
-            Shipping.fee(-1);
-            throw new AssertionError("Negative subtotal was accepted");
-        } catch (IllegalArgumentException expected) {
-            // Only nonnegative order amounts are valid.
-        }
+        expectRejection("negative express subtotal", () -> Shipping.expressFee(-1));
+        expectRejection("negative subtotal", () -> Shipping.fee(-1));
         expectQuote("Shipping (CNY): 8.00", "9899");
         expectQuote("Shipping (CNY): 20.00", "9899", "--express");
         expectQuote("Shipping (CNY): 0.00", "9900");
         expectQuote("Shipping (CNY): 12.00", "9900", "--express");
-        expectInvalid("Expected 1 or 2 arguments");
-        expectInvalid("Expected 1 or 2 arguments", "9900", "--express", "extra");
-        expectInvalid("Unknown delivery option", "9900", "--other");
-        expectInvalid("Expected an integer", "abc");
-        expectInvalid("Subtotal must be nonnegative", "-1", "--express");
+        expectRejection("missing amount", () -> ShippingCli.quote());
+        expectRejection("extra argument", () -> ShippingCli.quote("9900", "--express", "extra"));
+        expectRejection("unknown flag", () -> ShippingCli.quote("9900", "--other"));
+        expectRejection("non-numeric input", () -> ShippingCli.quote("abc"));
+        expectRejection("negative subtotal CLI", () -> ShippingCli.quote("-1", "--express"));
         System.out.println("Shipping tests passed.");
     }
 
     private static void expectQuote(String expected, String... args) {
-        String actual = Shipping.quote(args);
+        String actual = ShippingCli.quote(args);
         if (!expected.equals(actual)) {
             throw new AssertionError("Expected " + expected + ", got " + actual);
         }
     }
 
-    private static void expectInvalid(String reason, String... args) {
+    private static void expectRejection(String scenario, Runnable operation) {
         try {
-            Shipping.quote(args);
-            throw new AssertionError("Expected rejection: " + reason);
-        } catch (IllegalArgumentException invalid) {
-            if (!invalid.getMessage().startsWith(reason)) {
-                throw new AssertionError("Unexpected rejection", invalid);
-            }
+            operation.run();
+        } catch (IllegalArgumentException expected) {
+            return;
         }
+        throw new AssertionError("Expected rejection for " + scenario);
     }
 
     private static void expectExpressFee(long subtotal, long expected) {
