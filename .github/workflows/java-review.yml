@@ -1,0 +1,76 @@
+name: Assignment Agents
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+  statuses: write
+
+concurrency:
+  group: java-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == github.repository_owner &&
+      github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      BASE: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - name: Mark the proposed commit pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --silent "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f state=pending -f context=java-review -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+      - name: Verify the private reviewer release and fetch only Git objects
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download reviewer-4f0cf3a --repo "$GITHUB_REPOSITORY" --pattern java-review.jar
+          echo '4ee9af15bfea85719992ce29404c977878050bd2c1d72ecd7d7a6bd06985b429  java-review.jar' | sha256sum --check -
+          "$JAVA_HOME_21_X64/bin/jar" xf java-review.jar ci/review_pr.py
+          git init --bare objects.git
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -C objects.git -c "http.extraheader=AUTHORIZATION: basic $auth" fetch --no-tags \
+            "https://github.com/$GITHUB_REPOSITORY.git" "$BASE" "refs/pull/$PR/head"
+          git -C objects.git cat-file -e "$HEAD_SHA^{commit}"
+
+      - name: Run Assignment Agents and post PR feedback
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEW_MODEL: ${{ vars.REVIEW_MODEL }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          REVIEW_GATE_BLOCK_AT: MEDIUM
+        run: |
+          set -euo pipefail
+          : "${REVIEW_MODEL:?Missing REVIEW_MODEL variable}"
+          : "${DEEPSEEK_API_KEY:?Missing DEEPSEEK_API_KEY secret}"
+          export PATH="$JAVA_HOME_21_X64/bin:$PATH"
+          env -u GH_TOKEN java -jar java-review.jar serve &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          unset DEEPSEEK_API_KEY
+          curl --retry 10 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:8080/api/v1/health
+          cd objects.git
+          python3 -I ../ci/review_pr.py "$BASE" "$HEAD_SHA" --jar ../java-review.jar --publish "$PR"
+
+      - name: Report the gate on the PR head
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ job.status }}
+        run: |
+          state=failure
+          if [[ "$RESULT" == success ]]; then state=success; fi
+          gh api --silent "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f state="$state" -f context=java-review -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
